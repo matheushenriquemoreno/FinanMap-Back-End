@@ -17,6 +17,22 @@ namespace Domain.Entity
         public int? ParcelaAtual { get; set; }
         public int? TotalParcelas { get; set; }
 
+        // Indica se a despesa foi paga. É apenas informativo na listagem e
+        // não afeta nenhum total ou contagem (AcumuladoMensal soma todas as
+        // despesas do mês, pagas ou não). Documentos antigos sem o campo
+        // desserializam como false (não paga), que é o comportamento esperado.
+        public bool Paga { get; private set; }
+
+        public void MarcarComoPaga()
+        {
+            Paga = true;
+        }
+
+        public void DesmarcarComoPaga()
+        {
+            Paga = false;
+        }
+
         public Despesa(int ano, int mes, string descricao, decimal valor, Categoria categoria, Usuario usuario)
             : base(ano, mes, descricao, valor, categoria, usuario)
         {
@@ -76,6 +92,9 @@ namespace Domain.Entity
         {
             Despesa clone = (Despesa)this.MemberwiseClone();
             clone.Id = string.Empty;
+            // Uma despesa replicada para outro mês (ou uma agrupadora clonada)
+            // nasce sempre como não paga, mesmo que a origem esteja paga.
+            clone.Paga = false;
             return clone;
         }
 

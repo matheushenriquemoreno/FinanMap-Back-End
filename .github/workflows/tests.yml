@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restore
+        run: dotnet restore Modulos/GerenciamentoMensal/FinancasPessoais.sln
+
+      - name: Build
+        run: dotnet build Modulos/GerenciamentoMensal/FinancasPessoais.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test Modulos/GerenciamentoMensal/FinancasPessoais.sln -c Release --no-build

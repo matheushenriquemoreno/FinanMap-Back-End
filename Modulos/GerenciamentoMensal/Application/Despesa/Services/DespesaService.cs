@@ -251,6 +251,46 @@ public class DespesaService : IDespesaService
         return Result.Success(ObterDespesaDTO(despesa, reportAcumulado));
     }
 
+    public async Task<Result> MarcarComoPaga(string id)
+    {
+        // Verificar permissão em modo compartilhado
+        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
+            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+
+        var despesa = await _repository.GetById(id);
+
+        if (despesa == null)
+            return Result.Failure(Error.NotFound("Despesa informada não existente"));
+
+        // Afeta somente a despesa clicada: marcar uma agrupadora como paga
+        // não persiste Paga nas filhas (elas são consideradas pagas apenas
+        // visualmente, via Agrupadora, em ObterDespesaDTO). Também não há
+        // sincronização de valores nem de totais — Paga é só informativo.
+        despesa.MarcarComoPaga();
+
+        await _repository.Update(despesa);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> DesmarcarComoPaga(string id)
+    {
+        // Verificar permissão em modo compartilhado
+        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
+            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+
+        var despesa = await _repository.GetById(id);
+
+        if (despesa == null)
+            return Result.Failure(Error.NotFound("Despesa informada não existente"));
+
+        despesa.DesmarcarComoPaga();
+
+        await _repository.Update(despesa);
+
+        return Result.Success();
+    }
+
     private static ResultDespesaDTO ObterDespesaDTO(Despesa despesa, AcumuladoMensalReport? reportAcumulado = null)
     {
         var result = new ResultDespesaDTO()
@@ -270,7 +310,11 @@ public class DespesaService : IDespesaService
             IsRecorrente = despesa.IsRecorrente,
             IsParcelado = despesa.IsParcelado,
             ParcelaAtual = despesa.ParcelaAtual,
-            TotalParcelas = despesa.TotalParcelas
+            TotalParcelas = despesa.TotalParcelas,
+            // Uma filha é considerada paga quando a sua agrupadora está paga,
+            // sem que isso seja persistido na filha: o front mostra o badge
+            // a partir deste valor efetivo.
+            Paga = despesa.Paga || (despesa.Agrupadora?.Paga == true)
         };
 
         return result;
@@ -561,6 +605,7 @@ public class DespesaService : IDespesaService
         clone.MarcarDespesaComoAgrupadora();
 
         // Limpar dados de lote da agrupadora clonada (agrupadora não faz parte de lote)
+        // Paga já nasce false pelo Clone(), como as despesas replicadas.
         clone.DespesaOrigemId = null;
         clone.IsParcelado = false;
         clone.IsRecorrente = false;

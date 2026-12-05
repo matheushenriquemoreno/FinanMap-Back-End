@@ -54,6 +54,23 @@ public static class Despesa
             return result.MapResult();
         });
 
+        // POST /api/Despesas/{id}/marcar-paga — Marcar despesa como paga
+        // (apenas informativo na listagem; não afeta totais)
+        group.MapPost("/{id:length(24)}/marcar-paga", async (string id, IDespesaService service) =>
+        {
+            var result = await service.MarcarComoPaga(id);
+
+            return result.MapResult();
+        });
+
+        // POST /api/Despesas/{id}/desmarcar-paga — Desmarcar despesa como paga
+        group.MapPost("/{id:length(24)}/desmarcar-paga", async (string id, IDespesaService service) =>
+        {
+            var result = await service.DesmarcarComoPaga(id);
+
+            return result.MapResult();
+        });
+
 
         group.MapPost("/lote", async (LancarDespesaLoteDTO dto, IDespesaService service) =>
         {

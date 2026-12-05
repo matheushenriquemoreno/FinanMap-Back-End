@@ -14,4 +14,6 @@ public interface IDespesaService : IServiceBase<Despesa, CreateDespesaDTO, Updat
     Task<Result> LancarDespesaEmLoteAsync(LancarDespesaLoteDTO dto);
     Task<Result> AtualizarDespesaEmLoteAsync(string id, AtualizarLoteDespesaDTO dto);
     Task<Result> ExcluirDespesaEmLoteAsync(string id, ModificadorLote modificador);
+    Task<Result> MarcarComoPaga(string id);
+    Task<Result> DesmarcarComoPaga(string id);
 }

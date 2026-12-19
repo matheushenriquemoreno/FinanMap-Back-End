@@ -20,20 +20,32 @@ public class CustoFixoLembreteHtmlsTests
         var html = CustoFixoLembreteHtmls.ObterHtmlLembrete("João Silva", itens, TipoLembrete.Antecedencia);
         var htmlDecodificado = WebUtility.HtmlDecode(html);
 
+        Assert.Contains("<title>Lembrete de Vencimento | FinanMap</title>", htmlDecodificado);
+        Assert.DoesNotContain("Direção 6", htmlDecodificado);
         Assert.Contains("Olá, João Silva!", htmlDecodificado);
-        Assert.Contains("Lembrete:", htmlDecodificado);
+        Assert.Contains("Lembrete: Você tem custos fixos com vencimento em 3 dias.", htmlDecodificado);
+        Assert.Contains("Vencimento em 3 dias", htmlDecodificado);
+        Assert.Contains("Vence em 3 dias", htmlDecodificado);
         Assert.Contains("Aluguel do Apartamento", htmlDecodificado);
         Assert.Contains("Conta de Internet (Fibra)", htmlDecodificado);
-        Assert.Contains("Vence em 3 dias", htmlDecodificado);
-        Assert.Contains("#26a69a", html);
+        Assert.Contains("#f0fdfa", html);
+        Assert.Contains("#99e2d8", html);
+        Assert.Contains("#bfeae4", html);
+        Assert.Contains("#15756b", html);
+        Assert.Contains("1px dashed #e5e7eb", html);
+        Assert.Contains(">1</div>", html);
+        Assert.Contains(">2</div>", html);
         Assert.Contains(">FM</div>", html);
-        Assert.Contains("Outfit", html);
-        Assert.Contains("DM Sans", html);
+        Assert.Contains("FinanMap", html);
         Assert.DoesNotContain("@nomeUsuario", html);
         Assert.DoesNotContain("@itensHtml", html);
-        Assert.DoesNotContain("@mensagemAlerta", html);
         Assert.DoesNotContain("@preheader", html);
+        Assert.DoesNotContain("@estiloSubtituloHero", html);
+        Assert.DoesNotContain("@subtituloHero", html);
+        Assert.DoesNotContain("@estiloBadgePrincipal", html);
+        Assert.DoesNotContain("@textoBadgePrincipal", html);
         Assert.DoesNotContain("<svg", html);
+        Assert.DoesNotContain("min-height: 100vh", html);
         Assert.DoesNotContain("logo-sem-fundo", html);
     }
 
@@ -48,16 +60,26 @@ public class CustoFixoLembreteHtmlsTests
         var html = CustoFixoLembreteHtmls.ObterHtmlLembrete("Maria", itens, TipoLembrete.DiaDoVencimento);
         var htmlDecodificado = WebUtility.HtmlDecode(html);
 
+        Assert.Contains("<title>Lembrete de Vencimento | FinanMap</title>", htmlDecodificado);
+        Assert.DoesNotContain("Direção 6", htmlDecodificado);
         Assert.Contains("Olá, Maria!", htmlDecodificado);
-        Assert.Contains("Atenção:", htmlDecodificado);
+        Assert.Contains("Atenção: Você tem custos fixos que vencem hoje!", htmlDecodificado);
         Assert.Contains("Energia Elétrica", htmlDecodificado);
         Assert.Contains("Vence hoje", htmlDecodificado);
         Assert.Contains("#c10015", html);
+        Assert.Contains("#fef2f2", html);
+        Assert.Contains("#f5b8bf", html);
+        Assert.Contains(">1</div>", html);
+        Assert.DoesNotContain("border-bottom: 1px dashed #e5e7eb;", html);
         Assert.DoesNotContain("@nomeUsuario", html);
         Assert.DoesNotContain("@itensHtml", html);
-        Assert.DoesNotContain("@mensagemAlerta", html);
         Assert.DoesNotContain("@preheader", html);
+        Assert.DoesNotContain("@estiloSubtituloHero", html);
+        Assert.DoesNotContain("@subtituloHero", html);
+        Assert.DoesNotContain("@estiloBadgePrincipal", html);
+        Assert.DoesNotContain("@textoBadgePrincipal", html);
         Assert.DoesNotContain("<svg", html);
+        Assert.DoesNotContain("min-height: 100vh", html);
         Assert.DoesNotContain("logo-sem-fundo", html);
     }
 

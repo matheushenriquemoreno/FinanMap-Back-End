@@ -24,4 +24,17 @@ public class LoginHtmlsTests
         Assert.Contains("&lt;script&gt;", html);
         Assert.DoesNotContain("<script>", html);
     }
+
+    [Fact]
+    public void ObterHtmlLogin_UsaIdentidadeVisualDaDirecao2SemSvgOuImagemExterna()
+    {
+        var html = LoginHtmls.ObterHtmlLogin("123456", 10);
+
+        Assert.Contains(">FM</div>", html);
+        Assert.Contains("FinanMap", html);
+        Assert.Contains("Outfit", html);
+        Assert.Contains("DM Sans", html);
+        Assert.DoesNotContain("<svg", html);
+        Assert.DoesNotContain("logo-sem-fundo", html);
+    }
 }

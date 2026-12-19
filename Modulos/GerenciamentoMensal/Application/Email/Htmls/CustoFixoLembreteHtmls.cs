@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Application.Email.DTOs;
@@ -17,68 +18,46 @@ public static class CustoFixoLembreteHtmls
     <meta name="color-scheme" content="light only">
     <meta name="supported-color-schemes" content="light only">
     <title>Lembrete de Vencimento | FinanMap</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap" rel="stylesheet">
     <style>
         html, body {
             margin: 0;
             padding: 0;
-            background-color: #eef2f7;
+            background-color: #f7f7f7;
             -webkit-font-smoothing: antialiased;
         }
         @media screen and (max-width: 600px) {
-            .email-shell { width: 100% !important; border-radius: 12px !important; }
-            .email-header { padding: 24px !important; }
-            .email-content { padding: 28px 22px !important; }
-            .email-footer { padding: 20px 22px 24px !important; }
-            .cost-row-cell { display: block !important; width: 100% !important; text-align: left !important; }
-            .cost-badge-cell { padding-top: 8px !important; }
+            .email-outer { padding: 16px 12px !important; }
+            .email-card { width: 100% !important; border-radius: 14px !important; }
+            .email-body { padding: 32px 22px 28px !important; }
+            .hero-title { font-size: 24px !important; line-height: 30px !important; }
+            .cost-pill { display: inline-block !important; margin-top: 8px !important; }
         }
     </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #eef2f7;">
-    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; color: #eef2f7; opacity: 0;">
+<body style="margin: 0; padding: 0; background-color: #f7f7f7; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; color: #f7f7f7; opacity: 0;">
         @preheader
     </div>
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; background-color: #eef2f7; border-collapse: collapse;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; background-color: #f7f7f7; border-collapse: collapse;">
         <tr>
-            <td align="center" valign="top" style="padding: 36px 20px;">
-                <table class="email-shell" role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width: 600px; max-width: 600px; background-color: #ffffff; border: 1px solid #dbe3ee; border-radius: 18px; box-shadow: 0 10px 28px rgba(0, 31, 63, 0.07); border-collapse: separate; overflow: hidden;">
-                    <!-- App-Native Gradient Header -->
+            <td class="email-outer" align="center" valign="top" style="padding: 36px 20px;">
+                <!-- Single White Card -->
+                <table class="email-card" role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width: 600px; max-width: 600px; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 18px; border-collapse: separate;">
                     <tr>
-                        <td class="email-header" style="padding: 26px 36px; background-color: #001f3f; background-image: linear-gradient(135deg, #001f3f 0%, #002f5f 58%, #1d169c 100%); border-bottom: 3px solid #26a69a;">
+                        <td class="email-body" style="padding: 44px 44px 36px;">
+
+                            <!-- Centered Brand Header (White Top) -->
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
                                 <tr>
-                                    <td width="56" valign="middle" style="width: 56px;">
-                                        <div style="width: 42px; height: 42px; line-height: 40px; border-radius: 12px; background-color: #00796b; border: 1px solid #26a69a; color: #ffffff; font-family: 'Outfit', 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: 700; text-align: center; letter-spacing: 0.6px; box-sizing: border-box;">FM</div>
-                                    </td>
-                                    <td valign="middle">
-                                        <div style="color: #ffffff; font-family: 'Outfit', 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: 700; line-height: 26px; letter-spacing: -0.3px;">FinanMap</div>
-                                        <div style="margin-top: 3px; color: #80cbc4; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.9px; line-height: 15px; text-transform: uppercase;">Mapeando suas finanças, mês a mês</div>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-
-                    <!-- Body -->
-                    <tr>
-                        <td class="email-content" style="padding: 36px 36px 32px;">
-                            <h1 style="margin: 0 0 18px; color: #001f3f; font-family: 'Outfit', 'Segoe UI', Arial, sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.4px; line-height: 30px;">Olá, @nomeUsuario!</h1>
-
-                            <!-- Alert Card -->
-                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin-bottom: 24px; background-color: @corFundoAlerta; border: 1px solid @corBordaAlerta; border-radius: 12px; border-collapse: separate;">
-                                <tr>
-                                    <td style="padding: 16px 18px;">
-                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                    <td align="center" style="padding-bottom: 24px;">
+                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; margin: 0 auto;">
                                             <tr>
-                                                <td width="38" valign="middle">
-                                                    <div style="width: 28px; height: 28px; background-color: @corFundoIconeAlerta; border-radius: 8px; color: #ffffff; font-family: 'Outfit', 'Segoe UI', Arial, sans-serif; font-size: @tamanhoFonteIconeAlerta; font-weight: 700; line-height: 28px; text-align: center;">@textoIconeAlerta</div>
+                                                <td valign="middle" style="padding-right: 9px;">
+                                                    <div style="width: 30px; height: 30px; line-height: 30px; border-radius: 8px; background-color: #1d169c; color: #ffffff; font-size: 12px; font-weight: 700; text-align: center; letter-spacing: 0.4px;">FM</div>
                                                 </td>
                                                 <td valign="middle">
-                                                    <p style="margin: 0; color: @corTextoAlerta; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 21px;">@mensagemAlerta</p>
+                                                    <span style="color: #111827; font-size: 19px; font-weight: 700; letter-spacing: -0.3px; line-height: 24px;">FinanMap</span>
                                                 </td>
                                             </tr>
                                         </table>
@@ -86,32 +65,65 @@ public static class CustoFixoLembreteHtmls
                                 </tr>
                             </table>
 
-                            <!-- Structured Fintech List Container -->
-                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin-bottom: 24px; background-color: #ffffff; border: 1px solid @corBordaLista; border-radius: 14px; border-collapse: separate; overflow: hidden;">
+                            <!-- Centered Hero Copy -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
                                 <tr>
-                                    <td style="padding: 12px 18px; background-color: @corFundoCabecalhoLista; border-bottom: 1px solid @corBordaCabecalhoLista;">
+                                    <td align="center">
+                                        <h1 class="hero-title" style="margin: 0 0 12px; color: #111827; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; line-height: 34px;">Olá, @nomeUsuario!</h1>
+                                        <p style="margin: 0 auto 22px; max-width: 410px; @estiloSubtituloHero">@subtituloHero</p>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Centered Soft Badge -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 34px;">
+                                        <span style="@estiloBadgePrincipal">@textoBadgePrincipal</span>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Secondary Section Title -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                <tr>
+                                    <td align="left" style="padding-bottom: 12px;">
+                                        <h2 style="margin: 0; color: #111827; font-size: 15px; font-weight: 700; line-height: 22px;">Custos fixos</h2>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- Light Gray Secondary Card with Dashed Dividers -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; border-collapse: separate;">
+                                <tr>
+                                    <td style="padding: 4px 24px;">
                                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
-                                            <tr>
-                                                <td style="color: @corTextoCabecalhoLista; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;">Custos fixos</td>
-                                                <td align="right" style="color: @corTextoCabecalhoLista; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;">Vencimento</td>
-                                            </tr>
+@itensHtml
                                         </table>
                                     </td>
                                 </tr>
-                                @itensHtml
                             </table>
 
-                            <!-- Support Message -->
-                            <p style="margin: 0; color: #475569; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 22px; text-wrap: balance;">Organize o pagamento para evitar multas e juros. Mantenha seu planejamento financeiro em dia!</p>
-                        </td>
-                    </tr>
+                            <!-- Supporting Message -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                <tr>
+                                    <td align="center" style="padding: 24px 12px 0;">
+                                        <p style="margin: 0; color: #4b5563; font-size: 13px; line-height: 21px;">Organize o pagamento para evitar multas e juros. Mantenha seu planejamento financeiro em dia!</p>
+                                    </td>
+                                </tr>
+                            </table>
 
-                    <!-- Footer -->
-                    <tr>
-                        <td class="email-footer" style="padding: 22px 36px 26px; background-color: #f8fafc; border-top: 1px solid #e2e8f0;">
-                            <p style="margin: 0 0 8px; color: #64748b; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 12px; line-height: 18px; text-align: center;">Você está recebendo este e-mail porque cadastrou custos fixos com lembretes no FinanMap.</p>
-                            <p style="margin: 0 0 12px; color: #64748b; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 12px; line-height: 18px; text-align: center;">Se não desejar mais receber estas notificações, você pode desativá-las a qualquer momento acessando as configurações do seu perfil no aplicativo.</p>
-                            <p style="margin: 0; color: #475569; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center;">Este é um e-mail automático, por favor não responda.</p>
+                            <!-- Light Centered Footer -->
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                <tr>
+                                    <td align="center" style="padding: 26px 12px 0;">
+                                        <p style="margin: 0 0 6px; color: #4b5563; font-size: 12px; line-height: 18px;">Você está recebendo este e-mail porque cadastrou custos fixos com lembretes no FinanMap.</p>
+                                        <p style="margin: 0 0 8px; color: #6b7280; font-size: 12px; line-height: 18px;">Se não desejar mais receber estas notificações, você pode desativá-las a qualquer momento acessando as configurações do seu perfil no aplicativo.</p>
+                                        <p style="margin: 0; color: #6b7280; font-size: 12px; font-weight: 600; line-height: 18px;">Este é um e-mail automático, por favor não responda.</p>
+                                    </td>
+                                </tr>
+                            </table>
+
                         </td>
                     </tr>
                 </table>
@@ -130,64 +142,58 @@ public static class CustoFixoLembreteHtmls
             ? "Atenção: Você tem custos fixos que vencem hoje!"
             : "Lembrete: Você tem custos fixos com vencimento em 3 dias.";
 
-        var corFundoAlerta = ehDiaDoVencimento ? "#fff5f5" : "#ecfeff";
-        var corBordaAlerta = ehDiaDoVencimento ? "#feb2b2" : "#a5f3fc";
-        var corFundoIconeAlerta = ehDiaDoVencimento ? "#c10015" : "#26a69a";
-        var textoIconeAlerta = ehDiaDoVencimento ? "!" : "3d";
-        var tamanhoFonteIconeAlerta = ehDiaDoVencimento ? "16px" : "12px";
-        var corTextoAlerta = ehDiaDoVencimento ? "#7f1d1d" : "#004d40";
-        var mensagemAlerta = ehDiaDoVencimento
-            ? "<strong style=\"color: #c10015;\">Atenção:</strong> Você tem custos fixos que vencem <strong>hoje</strong>!"
-            : "<strong>Lembrete:</strong> Você tem custos fixos com vencimento em <strong>3 dias</strong>.";
+        var estiloSubtituloHero = ehDiaDoVencimento
+            ? "color: #c10015; font-size: 15px; font-weight: 600; line-height: 23px;"
+            : "color: #4b5563; font-size: 15px; line-height: 23px;";
 
-        var corBordaLista = ehDiaDoVencimento ? "#fecaca" : "#e2e8f0";
-        var corFundoCabecalhoLista = ehDiaDoVencimento ? "#fff5f5" : "#f8fafc";
-        var corBordaCabecalhoLista = ehDiaDoVencimento ? "#fecaca" : "#e2e8f0";
-        var corTextoCabecalhoLista = ehDiaDoVencimento ? "#991b1b" : "#64748b";
-        var corDivisorItem = ehDiaDoVencimento ? "#fee2e2" : "#f1f5f9";
-        var corPontoItem = ehDiaDoVencimento ? "#c10015" : "#26a69a";
+        var subtituloHero = preheader;
 
-        var estiloBadge = ehDiaDoVencimento
-            ? "display: inline-block; padding: 5px 12px; background-color: #c10015; border-radius: 9999px; color: #ffffff; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;"
-            : "display: inline-block; padding: 5px 12px; background-color: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 9999px; color: #1b5e20; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;";
+        var estiloBadgePrincipal = ehDiaDoVencimento
+            ? "display: inline-block; padding: 8px 22px; border-radius: 9999px; background-color: #fef2f2; border: 1px solid #f5b8bf; color: #c10015; font-size: 13px; font-weight: 700; line-height: 18px; letter-spacing: 0.1px;"
+            : "display: inline-block; padding: 8px 20px; border-radius: 9999px; background-color: #f0fdfa; border: 1px solid #99e2d8; color: #15756b; font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: 0.1px;";
 
-        var textoBadge = ehDiaDoVencimento ? "Vence hoje" : "Vence em 3 dias";
+        var textoBadgePrincipal = ehDiaDoVencimento
+            ? "Vence hoje"
+            : "Vencimento em 3 dias";
+
+        var estiloBadgeItem = ehDiaDoVencimento
+            ? "display: inline-block; padding: 4px 11px; border-radius: 9999px; background-color: #fef2f2; border: 1px solid #f5b8bf; color: #c10015; font-size: 11px; font-weight: 700; line-height: 16px;"
+            : "display: inline-block; padding: 4px 11px; border-radius: 9999px; background-color: #f0fdfa; border: 1px solid #bfeae4; color: #15756b; font-size: 11px; font-weight: 600; line-height: 16px;";
+
+        var textoBadgeItem = ehDiaDoVencimento
+            ? "Vence hoje"
+            : "Vence em 3 dias";
 
         var itensSeguros = itens ?? new List<CustoFixoLembreteItem>();
         var itensBuilder = new StringBuilder();
 
         for (var i = 0; i < itensSeguros.Count; i++)
         {
+            var numeroItem = (i + 1).ToString(CultureInfo.InvariantCulture);
             var nomeItemSeguro = WebUtility.HtmlEncode(itensSeguros[i]?.Nome ?? string.Empty);
             var bordaInferior = i < itensSeguros.Count - 1
-                ? $" border-bottom: 1px solid {corDivisorItem};"
+                ? " border-bottom: 1px dashed #e5e7eb;"
                 : string.Empty;
 
             itensBuilder.AppendLine($"""
-                                <tr>
-                                    <td style="padding: 16px 18px;{bordaInferior}">
-                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
                                             <tr>
-                                                <td class="cost-row-cell" valign="middle">
-                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
+                                                <td style="padding: 18px 0;{bordaInferior}">
+                                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
                                                         <tr>
-                                                            <td width="18" valign="middle">
-                                                                <div style="width: 8px; height: 8px; border-radius: 9999px; background-color: {corPontoItem};"></div>
+                                                            <td width="44" valign="middle" style="width: 44px;">
+                                                                <div style="width: 30px; height: 30px; line-height: 30px; border-radius: 8px; background-color: #ffffff; border: 1px solid #e5e7eb; color: #6b7280; font-size: 13px; font-weight: 600; text-align: center;">{numeroItem}</div>
                                                             </td>
                                                             <td valign="middle">
-                                                                <span style="color: #001f3f; font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif; font-size: 15px; font-weight: 600; line-height: 22px;">{nomeItemSeguro}</span>
+                                                                <div style="color: #111827; font-size: 15px; font-weight: 600; line-height: 22px;">{nomeItemSeguro}</div>
+                                                            </td>
+                                                            <td align="right" valign="middle" style="white-space: nowrap;">
+                                                                <span class="cost-pill" style="{estiloBadgeItem}">{textoBadgeItem}</span>
                                                             </td>
                                                         </tr>
                                                     </table>
                                                 </td>
-                                                <td class="cost-row-cell cost-badge-cell" align="right" valign="middle" style="white-space: nowrap;">
-                                                    <span style="{estiloBadge}">{textoBadge}</span>
-                                                </td>
                                             </tr>
-                                        </table>
-                                    </td>
-                                </tr>
-            """);
+""");
         }
 
         var nomeUsuarioSeguro = WebUtility.HtmlEncode(nomeUsuario ?? string.Empty);
@@ -196,18 +202,11 @@ public static class CustoFixoLembreteHtmls
         // caso o nome do usuário contenha tokens como "@itensHtml".
         return TemplateBase
             .Replace("@preheader", preheader)
-            .Replace("@corFundoAlerta", corFundoAlerta)
-            .Replace("@corBordaAlerta", corBordaAlerta)
-            .Replace("@corFundoIconeAlerta", corFundoIconeAlerta)
-            .Replace("@tamanhoFonteIconeAlerta", tamanhoFonteIconeAlerta)
-            .Replace("@textoIconeAlerta", textoIconeAlerta)
-            .Replace("@corTextoAlerta", corTextoAlerta)
-            .Replace("@mensagemAlerta", mensagemAlerta)
-            .Replace("@corBordaLista", corBordaLista)
-            .Replace("@corFundoCabecalhoLista", corFundoCabecalhoLista)
-            .Replace("@corBordaCabecalhoLista", corBordaCabecalhoLista)
-            .Replace("@corTextoCabecalhoLista", corTextoCabecalhoLista)
-            .Replace("@itensHtml", itensBuilder.ToString())
+            .Replace("@estiloSubtituloHero", estiloSubtituloHero)
+            .Replace("@subtituloHero", subtituloHero)
+            .Replace("@estiloBadgePrincipal", estiloBadgePrincipal)
+            .Replace("@textoBadgePrincipal", textoBadgePrincipal)
+            .Replace("@itensHtml", itensBuilder.ToString().TrimEnd('\r', '\n'))
             .Replace("@nomeUsuario", nomeUsuarioSeguro);
     }
 }

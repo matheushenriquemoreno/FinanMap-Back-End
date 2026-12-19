@@ -37,14 +37,21 @@ public class InvestimentoService : IInvestimentoService
 
     public async Task<Result<ResultInvestimentoDTO>> Adicionar(CreateInvestimentoDTO createDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultInvestimentoDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultInvestimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Categoria categoria = await _categoriaRepository.GetById(createDTO.CategoriaId);
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura<ResultInvestimentoDTO>(categoria, "Categoria informada não existe!");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
-        if (categoria == null)
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Categoria informada não existe!"));
+        if (!string.IsNullOrEmpty(createDTO.MetaFinanceiraId))
+        {
+            var metaResult = await _metaFinanceiraService.ObterPeloID(createDTO.MetaFinanceiraId);
+            if (metaResult.IsFailure)
+                return Result.Failure<ResultInvestimentoDTO>(metaResult.Error);
+        }
 
         Investimento investimento = new(createDTO.Ano, createDTO.Mes, createDTO.Descricao, createDTO.Valor, categoria, _usuarioLogado.UsuarioContextoDados);
 
@@ -78,17 +85,14 @@ public class InvestimentoService : IInvestimentoService
 
     public async Task<Result<ResultInvestimentoDTO>> Atualizar(UpdateInvestimentoDTO updateDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultInvestimentoDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultInvestimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Investimento investimento = await _investimentoRepository.GetById(updateDTO.Id);
-
-        if (investimento == null)
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Investimento informado não existe!"));
-
-        if (!PertenceAoContexto(investimento))
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Investimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultInvestimentoDTO>(investimento, "Investimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         var categoriaResult = await ObterCategoriaParaAtualizacao(updateDTO.CategoriaId, investimento.CategoriaId, TipoCategoria.Investimento);
 
@@ -106,14 +110,14 @@ public class InvestimentoService : IInvestimentoService
 
     public async Task<Result> Excluir(string id)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var investimento = await _investimentoRepository.GetById(id);
-
-        if (investimento == null)
-            return Result.Failure(Error.NotFound("Investimento informado não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(investimento, "Investimento informado não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         await _investimentoRepository.Delete(investimento);
 
@@ -123,9 +127,9 @@ public class InvestimentoService : IInvestimentoService
     public async Task<Result<ResultInvestimentoDTO>> ObterPeloID(string id)
     {
         var investimento = await _investimentoRepository.GetById(id);
-
-        if (investimento == null)
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Investimento informado não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultInvestimentoDTO>(investimento, "Investimento informado não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         return Result.Success(ObterResultInvestimentoDTO(investimento));
     }
@@ -139,17 +143,14 @@ public class InvestimentoService : IInvestimentoService
 
     public async Task<Result<ResultInvestimentoDTO>> AtualizarValor(UpdateValorTransacaoDTO updateValorTransacaoDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultInvestimentoDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultInvestimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var investimento = await _investimentoRepository.GetById(updateValorTransacaoDTO.Id);
-
-        if (investimento == null)
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Investimento informado não existe!"));
-
-        if (!PertenceAoContexto(investimento))
-            return Result.Failure<ResultInvestimentoDTO>(Error.NotFound("Investimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultInvestimentoDTO>(investimento, "Investimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         investimento.AtualizarValor(updateValorTransacaoDTO.Valor);
 
@@ -185,17 +186,12 @@ public class InvestimentoService : IInvestimentoService
 
         var categoria = await _categoriaRepository.GetById(categoriaId);
 
-        if (categoria == null || categoria.UsuarioId != _usuarioLogado.IdContextoDados)
+        if (!_usuarioLogado.PertenceAoContexto(categoria))
             return Result.Failure<Categoria>(Error.NotFound("Categoria informada não existe!"));
 
         if (categoria.Tipo != tipoEsperado)
             return Result.Failure<Categoria>(Error.Validation("Categoria informada inválida para investimento."));
 
         return Result.Success(categoria);
-    }
-
-    private bool PertenceAoContexto(Investimento investimento)
-    {
-        return investimento.UsuarioId == _usuarioLogado.IdContextoDados;
     }
 }

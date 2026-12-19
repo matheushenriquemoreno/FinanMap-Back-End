@@ -29,15 +29,14 @@ public class RendimentoService : IRendimentoService
 
     public async Task<Result<ResultRendimentoDTO>> Adicionar(CreateRendimentoDTO createDTO)
     {
-        // Verificar permissão de edição em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultRendimentoDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultRendimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Categoria? categoria = await _categoriaRepository.GetById(createDTO.CategoriaId);
-
-        if (categoria == null)
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Categoria informada não existe!"));
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura<ResultRendimentoDTO>(categoria, "Categoria informada não existe!");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
         Rendimento rendimento = new Rendimento(createDTO.Ano, createDTO.Mes, createDTO.Descricao, createDTO.Valor, categoria, _usuarioLogado.UsuarioContextoDados);
 
@@ -52,18 +51,14 @@ public class RendimentoService : IRendimentoService
 
     public async Task<Result<ResultRendimentoDTO>> Atualizar(UpdateRendimentoDTO updateDTO)
     {
-        // Verificar permissão de edição em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultRendimentoDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultRendimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Rendimento rendimento = await _rendimentoRepository.GetById(updateDTO.Id);
-
-        if (rendimento == null)
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Rendimento informado não existe!"));
-
-        if (!PertenceAoContexto(rendimento))
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Rendimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultRendimentoDTO>(rendimento, "Rendimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         var categoriaResult = await ObterCategoriaParaAtualizacao(updateDTO.CategoriaId, rendimento.CategoriaId, TipoCategoria.Rendimento);
 
@@ -83,15 +78,14 @@ public class RendimentoService : IRendimentoService
 
     public async Task<Result> Excluir(string id)
     {
-        // Verificar permissão de edição em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var rendimento = await _rendimentoRepository.GetById(id);
-
-        if (rendimento == null)
-            return Result.Failure(Error.NotFound("Rendimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(rendimento, "Rendimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         await _rendimentoRepository.Delete(rendimento);
 
@@ -101,9 +95,9 @@ public class RendimentoService : IRendimentoService
     public async Task<Result<ResultRendimentoDTO>> ObterPeloID(string id)
     {
         var rendimento = await _rendimentoRepository.GetById(id);
-
-        if (rendimento == null)
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Rendimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultRendimentoDTO>(rendimento, "Rendimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         return Result.Success(rendimento.Adapt<ResultRendimentoDTO>());
     }
@@ -117,18 +111,14 @@ public class RendimentoService : IRendimentoService
 
     public async Task<Result<ResultRendimentoDTO>> AtualizarValor(UpdateValorTransacaoDTO updateValorTransacaoDTO)
     {
-        // Verificar permissão de edição em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultRendimentoDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultRendimentoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Rendimento rendimento = await _rendimentoRepository.GetById(updateValorTransacaoDTO.Id);
-
-        if (rendimento == null)
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Rendimento informado não existe!"));
-
-        if (!PertenceAoContexto(rendimento))
-            return Result.Failure<ResultRendimentoDTO>(Error.NotFound("Rendimento informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultRendimentoDTO>(rendimento, "Rendimento informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         rendimento.AtualizarValor(updateValorTransacaoDTO.Valor);
 
@@ -166,18 +156,13 @@ public class RendimentoService : IRendimentoService
 
         var categoria = await _categoriaRepository.GetById(categoriaId);
 
-        if (categoria == null || categoria.UsuarioId != _usuarioLogado.IdContextoDados)
+        if (!_usuarioLogado.PertenceAoContexto(categoria))
             return Result.Failure<Categoria>(Error.NotFound("Categoria informada não existe!"));
 
         if (categoria.Tipo != tipoEsperado)
             return Result.Failure<Categoria>(Error.Validation("Categoria informada inválida para rendimento."));
 
         return Result.Success(categoria);
-    }
-
-    private bool PertenceAoContexto(Rendimento rendimento)
-    {
-        return rendimento.UsuarioId == _usuarioLogado.IdContextoDados;
     }
     #endregion
 }

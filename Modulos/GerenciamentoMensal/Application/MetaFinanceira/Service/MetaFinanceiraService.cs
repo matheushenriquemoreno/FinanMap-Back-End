@@ -21,11 +21,13 @@ public class MetaFinanceiraService : IMetaFinanceiraService
         _usuarioLogado = usuarioLogado;
     }
 
+    private const string MensagemNaoEncontrada = "Meta financeira não encontrada.";
+
     public async Task<Result<ResultMetaFinanceiraDTO>> Adicionar(CreateMetaFinanceiraDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultMetaFinanceiraDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultMetaFinanceiraDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var categoria = (CategoriaIconeMeta)dto.Categoria;
 
@@ -40,13 +42,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result<ResultMetaFinanceiraDTO>> Atualizar(UpdateMetaFinanceiraDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultMetaFinanceiraDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultMetaFinanceiraDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(dto.Id);
-        if (meta == null)
-            return Result.Failure<ResultMetaFinanceiraDTO>(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultMetaFinanceiraDTO>(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         var categoria = (CategoriaIconeMeta)dto.Categoria;
         meta.Atualizar(dto.Nome, dto.ValorAlvo, dto.DataLimite, categoria);
@@ -58,12 +61,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result> Excluir(string id)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(id);
-        if (meta == null)
-            return Result.Failure(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         await _repository.Delete(meta);
         return Result.Success();
@@ -72,8 +77,9 @@ public class MetaFinanceiraService : IMetaFinanceiraService
     public async Task<Result<ResultMetaFinanceiraDTO>> ObterPeloID(string id)
     {
         var meta = await _repository.GetById(id);
-        if (meta == null)
-            return Result.Failure<ResultMetaFinanceiraDTO>(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultMetaFinanceiraDTO>(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         return Result.Success(MapearParaDTO(meta));
     }
@@ -108,12 +114,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result> Arquivar(string id)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(id);
-        if (meta == null)
-            return Result.Failure(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         meta.Arquivar();
         await _repository.Update(meta);
@@ -123,12 +131,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result> Desarquivar(string id)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(id);
-        if (meta == null)
-            return Result.Failure(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         meta.Desarquivar();
         await _repository.Update(meta);
@@ -138,13 +148,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result<ResultContribuicaoDTO>> AdicionarContribuicao(string metaId, ContribuicaoDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultContribuicaoDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultContribuicaoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(metaId);
-        if (meta == null)
-            return Result.Failure<ResultContribuicaoDTO>(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultContribuicaoDTO>(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         if (meta.Arquivada)
             return Result.Failure<ResultContribuicaoDTO>(
@@ -169,12 +180,14 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result> RemoverContribuicao(string metaId, string contribuicaoId)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var meta = await _repository.GetById(metaId);
-        if (meta == null)
-            return Result.Failure(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         meta.RemoverContribuicao(contribuicaoId);
         await _repository.Update(meta);
@@ -184,17 +197,18 @@ public class MetaFinanceiraService : IMetaFinanceiraService
 
     public async Task<Result<ResultContribuicaoDTO>> EditarContribuicao(string metaId, UpdateContribuicaoDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultContribuicaoDTO>(
-                Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultContribuicaoDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         if (string.IsNullOrWhiteSpace(dto.ContribuicaoId))
             return Result.Failure<ResultContribuicaoDTO>(
                 Error.Validation("O ID da contribuição é obrigatório."));
 
         var meta = await _repository.GetById(metaId);
-        if (meta == null)
-            return Result.Failure<ResultContribuicaoDTO>(Error.NotFound("Meta financeira não encontrada."));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultContribuicaoDTO>(meta, MensagemNaoEncontrada);
+        if (acesso.IsFailure)
+            return acesso;
 
         try
         {

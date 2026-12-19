@@ -1,10 +1,20 @@
 using Domain.Entity;
+using SharedDomain.Security;
 
 namespace Domain.Login.Entity;
 
 public class RefreshToken : EntityBase
 {
+    /// <summary>
+    /// Token opaco em texto claro disponível apenas em memória no momento da emissão (não persistido no banco).
+    /// </summary>
+    public string TokenEmClaro { get; private set; }
+
+    /// <summary>
+    /// Hash SHA-256 do token opaco, persistido no MongoDB.
+    /// </summary>
     public string Token { get; private set; }
+
     public string UsuarioId { get; private set; }
     public DateTime DataCriacao { get; private set; }
     public DateTime DataExpiracao { get; private set; }
@@ -13,7 +23,8 @@ public class RefreshToken : EntityBase
 
     private RefreshToken(string usuarioId)
     {
-        Token = Guid.NewGuid().ToString("N");
+        TokenEmClaro = TokenSecurityHelper.GerarTokenOpaco(32);
+        Token = TokenSecurityHelper.ComputarHashSha256(TokenEmClaro);
         UsuarioId = usuarioId;
         DataCriacao = DateTime.UtcNow;
         DataExpiracao = DataCriacao.AddDays(DiasExpiracao);

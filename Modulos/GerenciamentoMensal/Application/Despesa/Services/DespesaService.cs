@@ -31,22 +31,23 @@ public class DespesaService : IDespesaService
 
     public async Task<Result<ResultDespesaDTO>> Adicionar(CreateDespesaDTO createDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultDespesaDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultDespesaDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         Categoria? categoria = await _categoriaRepository.GetById(createDTO.CategoriaId);
-
-        if (categoria == null)
-            return Result.Failure<ResultDespesaDTO>(Error.NotFound("Categoria informada não existe!"));
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(categoria, "Categoria informada não existe!");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
         Despesa despesa = new Despesa(createDTO.Ano, createDTO.Mes, createDTO.Descricao, createDTO.Valor, categoria, _usuarioLogado.UsuarioContextoDados);
 
         if (!string.IsNullOrEmpty(createDTO.IdDespesaAgrupadora))
         {
             var despesaAgrupadora = await _repository.GetById(createDTO.IdDespesaAgrupadora);
-            if (despesaAgrupadora == null)
-                return Result.Failure<ResultDespesaDTO>(Error.NotFound("Despesa para realizar agrupamento não existe!"));
+            var acessoAgrupadora = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(despesaAgrupadora, "Despesa para realizar agrupamento não existe!");
+            if (acessoAgrupadora.IsFailure)
+                return acessoAgrupadora;
 
             var contextoAgrupadora = await _agrupamentoService.CapturarContextoAsync(despesaAgrupadora.Id);
             _agrupamentoService.Vincular(despesa, despesaAgrupadora);
@@ -66,19 +67,19 @@ public class DespesaService : IDespesaService
 
     public async Task<Result<ResultDespesaDTO>> Atualizar(UpdateDespesaDTO updateDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultDespesaDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultDespesaDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesa = await _repository.GetById(updateDTO.Id);
-
-        if (despesa == null)
-            return Result.Failure<ResultDespesaDTO>(Error.NotFound("Despesa informada não existente"));
+        var acessoDespesa = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(despesa, "Despesa informada não existente");
+        if (acessoDespesa.IsFailure)
+            return acessoDespesa;
 
         Categoria categoria = await _categoriaRepository.GetById(updateDTO.CategoriaId);
-
-        if (categoria == null)
-            return Result.Failure<ResultDespesaDTO>(Error.NotFound("Categoria informada não existe!"));
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(categoria, "Categoria informada não existe!");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
         if (despesa.EhAgrupadora())
         {
@@ -131,8 +132,9 @@ public class DespesaService : IDespesaService
                 despesa.EstaAgrupada() == false)
         {
             var despesaAgrupadora = await _repository.GetById(updateDTO.IdDespesaAgrupadora);
-            if (despesaAgrupadora == null)
-                return Result.Failure(Error.NotFound("Despesa para realizar agrupamento não existe!"));
+            var acessoAgrupadora = _usuarioLogado.ValidarAcessoLeitura(despesaAgrupadora, "Despesa para realizar agrupamento não existe!");
+            if (acessoAgrupadora.IsFailure)
+                return acessoAgrupadora;
 
             await CapturarAgrupadoraAfetada(contextosAgrupadoras, despesaAgrupadora.Id);
             _agrupamentoService.Vincular(despesa, despesaAgrupadora);
@@ -146,8 +148,9 @@ public class DespesaService : IDespesaService
             _agrupamentoService.RemoverVinculo(despesa);
 
             var despesaAgrupadora = await _repository.GetById(updateDTO.IdDespesaAgrupadora);
-            if (despesaAgrupadora == null)
-                return Result.Failure(Error.NotFound("Despesa para realizar agrupamento não existe!"));
+            var acessoAgrupadora = _usuarioLogado.ValidarAcessoLeitura(despesaAgrupadora, "Despesa para realizar agrupamento não existe!");
+            if (acessoAgrupadora.IsFailure)
+                return acessoAgrupadora;
 
             await CapturarAgrupadoraAfetada(contextosAgrupadoras, despesaAgrupadora.Id);
             _agrupamentoService.Vincular(despesa, despesaAgrupadora);
@@ -160,14 +163,14 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> Excluir(string id)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         Despesa despesa = await _repository.GetById(id);
-
-        if (despesa == null)
-            return Result.Failure(Error.NotFound("Despesa informada não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(despesa, "Despesa informada não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         if (despesa.EstaAgrupada())
         {
@@ -178,7 +181,8 @@ public class DespesaService : IDespesaService
         }
         else if (despesa.EhAgrupadora())
         {
-            var despesasFilhas = await _repository.GetDespesasDaAgrupadora(despesa.Id);
+            var despesasFilhas = (await _repository.GetDespesasDaAgrupadora(despesa.Id))
+                .Where(_usuarioLogado.PertenceAoContexto);
 
             foreach (var filha in despesasFilhas)
             {
@@ -194,9 +198,9 @@ public class DespesaService : IDespesaService
     public async Task<Result<ResultDespesaDTO>> ObterPeloID(string id)
     {
         var despesa = await _repository.GetById(id);
-
-        if (despesa == null)
-            return Result.Failure<ResultDespesaDTO>(Error.NotFound("Despesa informada não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(despesa, "Despesa informada não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         return Result.Success(ObterDespesaDTO(despesa));
     }
@@ -210,21 +214,28 @@ public class DespesaService : IDespesaService
 
     public async Task<List<ResultDespesaDTO>> ObterDespesasDaAgrupadora(string idDespesa)
     {
+        var agrupadora = await _repository.GetById(idDespesa);
+        if (!_usuarioLogado.PertenceAoContexto(agrupadora))
+            return [];
+
         var despesas = await _repository.GetDespesasDaAgrupadora(idDespesa);
 
-        return despesas.Select(x => ObterDespesaDTO(x)).ToList();
+        return despesas
+            .Where(_usuarioLogado.PertenceAoContexto)
+            .Select(x => ObterDespesaDTO(x))
+            .ToList();
     }
 
     public async Task<Result<ResultDespesaDTO>> AtualizarValor(UpdateValorTransacaoDTO updateValorTransacaoDTO)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure<ResultDespesaDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultDespesaDTO>();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesa = await _repository.GetById(updateValorTransacaoDTO.Id);
-
-        if (despesa == null)
-            return Result.Failure<ResultDespesaDTO>(Error.NotFound("Despesa informado não existe!"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultDespesaDTO>(despesa, "Despesa informado não existe!");
+        if (acesso.IsFailure)
+            return acesso;
 
         if (despesa.EhAgrupadora())
         {
@@ -253,14 +264,14 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> MarcarComoPaga(string id)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesa = await _repository.GetById(id);
-
-        if (despesa == null)
-            return Result.Failure(Error.NotFound("Despesa informada não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(despesa, "Despesa informada não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         // Afeta somente a despesa clicada: marcar uma agrupadora como paga
         // não persiste Paga nas filhas (elas são consideradas pagas apenas
@@ -275,14 +286,14 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> DesmarcarComoPaga(string id)
     {
-        // Verificar permissão em modo compartilhado
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesa = await _repository.GetById(id);
-
-        if (despesa == null)
-            return Result.Failure(Error.NotFound("Despesa informada não existente"));
+        var acesso = _usuarioLogado.ValidarAcessoLeitura(despesa, "Despesa informada não existente");
+        if (acesso.IsFailure)
+            return acesso;
 
         despesa.DesmarcarComoPaga();
 
@@ -322,16 +333,17 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> LancarDespesaEmLoteAsync(LancarDespesaLoteDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         if (dto.QuantidadeMeses > 24)
             return Result.Failure(Error.Validation("A quantidade de meses para recorrência ou parcelamento não pode ser superior a 24 meses."));
 
         Categoria categoria = await _categoriaRepository.GetById(dto.CategoriaId);
-
-        if (categoria == null)
-            return Result.Failure(Error.NotFound("Categoria informada não existe!"));
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura(categoria, "Categoria informada não existe!");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
         var despesas = new List<Domain.Entity.Despesa>();
         var contextosAgrupadoras = new Dictionary<string, DespesaAgrupamentoContexto>();
@@ -342,8 +354,9 @@ public class DespesaService : IDespesaService
         if (!string.IsNullOrEmpty(dto.IdDespesaAgrupadora))
         {
             agrupadoaReferencia = await _repository.GetById(dto.IdDespesaAgrupadora);
-            if (agrupadoaReferencia == null)
-                return Result.Failure(Error.NotFound("Despesa agrupadora não encontrada."));
+            var acessoAgrupadora = _usuarioLogado.ValidarAcessoLeitura(agrupadoaReferencia, "Despesa agrupadora não encontrada.");
+            if (acessoAgrupadora.IsFailure)
+                return acessoAgrupadora;
         }
 
         int anoCorrente = dto.AnoInicial;
@@ -405,21 +418,25 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> AtualizarDespesaEmLoteAsync(string id, AtualizarLoteDespesaDTO dto)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesaAlvo = await _repository.GetById(id);
-        if (despesaAlvo == null)
-            return Result.Failure(Error.NotFound("Despesa alvo não encontrada."));
+        var acessoDespesa = _usuarioLogado.ValidarAcessoLeitura(despesaAlvo, "Despesa alvo não encontrada.");
+        if (acessoDespesa.IsFailure)
+            return acessoDespesa;
 
         if (string.IsNullOrEmpty(despesaAlvo.DespesaOrigemId))
             return Result.Failure(Error.Validation("Esta despesa não faz parte de um lote."));
 
         Categoria categoria = await _categoriaRepository.GetById(dto.NovaCategoriaId);
-        if (categoria == null)
-            return Result.Failure(Error.NotFound("Categoria não encontrada."));
+        var acessoCategoria = _usuarioLogado.ValidarAcessoLeitura(categoria, "Categoria não encontrada.");
+        if (acessoCategoria.IsFailure)
+            return acessoCategoria;
 
-        IEnumerable<Domain.Entity.Despesa> loteCompleto = await _repository.GetDespesasDoLoteAsync(despesaAlvo.DespesaOrigemId);
+        IEnumerable<Domain.Entity.Despesa> loteCompleto = (await _repository.GetDespesasDoLoteAsync(despesaAlvo.DespesaOrigemId))
+            .Where(_usuarioLogado.PertenceAoContexto);
         IEnumerable<Domain.Entity.Despesa> despesasParaAtualizar = loteCompleto;
 
         if (dto.Modificador == ModificadorLote.ApenasEsta)
@@ -443,9 +460,9 @@ public class DespesaService : IDespesaService
         if (dto.IdDespesaAgrupadora != null && dto.IdDespesaAgrupadora.PossuiValor())
         {
             agrupadoraReferencia = await _repository.GetById(dto.IdDespesaAgrupadora);
-
-            if (agrupadoraReferencia == null)
-                return Result.Failure(Error.NotFound("Despesa agrupadora não encontrada."));
+            var acessoAgrupadora = _usuarioLogado.ValidarAcessoLeitura(agrupadoraReferencia, "Despesa agrupadora não encontrada.");
+            if (acessoAgrupadora.IsFailure)
+                return acessoAgrupadora;
         }
 
         foreach (var despesa in despesasParaAtualizar)
@@ -518,17 +535,20 @@ public class DespesaService : IDespesaService
 
     public async Task<Result> ExcluirDespesaEmLoteAsync(string id, ModificadorLote modificador)
     {
-        if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-            return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+        var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+        if (permissao.IsFailure)
+            return permissao;
 
         var despesaAlvo = await _repository.GetById(id);
-        if (despesaAlvo == null)
-            return Result.Failure(Error.NotFound("Despesa alvo não encontrada."));
+        var acessoDespesa = _usuarioLogado.ValidarAcessoLeitura(despesaAlvo, "Despesa alvo não encontrada.");
+        if (acessoDespesa.IsFailure)
+            return acessoDespesa;
 
         if (string.IsNullOrEmpty(despesaAlvo.DespesaOrigemId))
             return Result.Failure(Error.Validation("Esta despesa não faz parte de um lote."));
 
-        IEnumerable<Domain.Entity.Despesa> loteCompleto = await _repository.GetDespesasDoLoteAsync(despesaAlvo.DespesaOrigemId);
+        IEnumerable<Domain.Entity.Despesa> loteCompleto = (await _repository.GetDespesasDoLoteAsync(despesaAlvo.DespesaOrigemId))
+            .Where(_usuarioLogado.PertenceAoContexto);
         IEnumerable<Domain.Entity.Despesa> despesasParaExcluir = loteCompleto;
 
         if (modificador == ModificadorLote.ApenasEsta)

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Application.Email.DTOs;
 using Domain.Enum;
@@ -197,21 +198,26 @@ public static class CustoFixoLembreteHtmls
         var itensBuilder = new StringBuilder();
         foreach (var item in itens)
         {
+            var nomeItemSeguro = WebUtility.HtmlEncode(item?.Nome ?? string.Empty);
             itensBuilder.AppendLine($"""
             <div class="custo-card">
                 <div class="custo-info">
                     <span class="custo-icon">{custoIcone}</span>
-                    <span class="custo-nome">{item.Nome}</span>
+                    <span class="custo-nome">{nomeItemSeguro}</span>
                 </div>
                 <span class="badge {classeBadge}">{textoBadge}</span>
             </div>
             """);
         }
 
+        var nomeUsuarioSeguro = WebUtility.HtmlEncode(nomeUsuario ?? string.Empty);
+
+        // Substitui os placeholders internos antes de @nomeUsuario para evitar injeção cruzada
+        // caso o nome do usuário contenha tokens como "@itensHtml".
         return TemplateBase
-            .Replace("@nomeUsuario", nomeUsuario)
             .Replace("@classeAlerta", classeAlerta)
             .Replace("@mensagemAlerta", mensagemAlerta)
-            .Replace("@itensHtml", itensBuilder.ToString());
+            .Replace("@itensHtml", itensBuilder.ToString())
+            .Replace("@nomeUsuario", nomeUsuarioSeguro);
     }
 }

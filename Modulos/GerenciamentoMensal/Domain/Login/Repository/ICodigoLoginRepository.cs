@@ -10,4 +10,8 @@ public interface ICodigoLoginRepository
     Task<CodigoLogin> GetByCodigo(string codigo);
     Task DeleteExpirados(string email);
     Task DeleteExpirados();
+    Task DeleteByEmailAsync(string email);
+    Task<CodigoLogin> ObterMaisRecentePorEmailAsync(string email);
+    Task<CodigoLogin> ConsumirCodigoValidoAsync(string email, string codigoHash);
+    Task RegistrarTentativaFalhaAsync(string email);
 }

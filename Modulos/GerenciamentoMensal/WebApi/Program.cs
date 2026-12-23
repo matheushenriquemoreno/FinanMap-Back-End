@@ -75,6 +75,7 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddExceptionHandler<AutenticacaoExecptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddPoliticasRateLimit();
 
 builder.Services
     .AddHealthChecks()
@@ -98,8 +99,10 @@ var app = builder.Build();
 app.Services.InicializarMongoDB();
 
 app.UseCors();
+app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -110,7 +113,6 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
 app.MapPublicEndpoints();
@@ -121,6 +123,16 @@ app.MapHealthChecks("/healthcheck", new HealthCheckOptions
     ResponseWriter = async (context, report) =>
     {
         context.Response.ContentType = "application/json";
+
+        if (!app.Environment.IsDevelopment())
+        {
+            await context.Response.WriteAsJsonAsync(new
+            {
+                status = report.Status.ToString()
+            });
+            return;
+        }
+
         var response = new
         {
             status = report.Status.ToString(),

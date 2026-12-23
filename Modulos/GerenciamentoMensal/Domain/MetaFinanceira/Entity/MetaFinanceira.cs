@@ -1,9 +1,10 @@
 using Domain.Exceptions;
 using Domain.Validator;
+using SharedDomain.Entity;
 
 namespace Domain.Entity;
 
-public class MetaFinanceira : EntityBase
+public class MetaFinanceira : EntityBase, IEntidadeDoUsuario
 {
     public string Nome { get; private set; }
     public decimal ValorAlvo { get; private set; }

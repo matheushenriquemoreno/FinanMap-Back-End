@@ -1,8 +1,9 @@
 using Domain.Validator;
+using SharedDomain.Entity;
 
 namespace Domain.Entity;
 
-public class CustoFixo : EntityBase
+public class CustoFixo : EntityBase, IEntidadeDoUsuario
 {
     public string Nome { get; set; }
     public int DiaVencimento { get; set; }

@@ -2,6 +2,7 @@
 using Application.ReplicarTransacao.Interfaces;
 using Domain;
 using Domain.Entity;
+using Domain.Login.Interfaces;
 using Domain.Repository;
 using SharedDomain.Entity;
 
@@ -12,18 +13,28 @@ namespace Application.ReplicarTransacao.Implementacoes
         private readonly IRendimentoRepository rendimentoRepository;
         private readonly IDespesaRepository despesaRepository;
         private readonly IInvestimentoRepository investimentoRepository;
+        private readonly IUsuarioLogado _usuarioLogado;
 
-        public ReplicarTransacaoService(IRendimentoRepository rendimentoRepository, IDespesaRepository despesaRepository, IInvestimentoRepository investimentoRepository)
+        public ReplicarTransacaoService(
+            IRendimentoRepository rendimentoRepository,
+            IDespesaRepository despesaRepository,
+            IInvestimentoRepository investimentoRepository,
+            IUsuarioLogado usuarioLogado)
         {
             this.rendimentoRepository = rendimentoRepository;
             this.despesaRepository = despesaRepository;
             this.investimentoRepository = investimentoRepository;
+            _usuarioLogado = usuarioLogado;
         }
 
         public async Task<Result> ReplicarTransacaoPeriodo(ReplicarTransacoesPeriodoDTO periodo)
         {
             try
             {
+                var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+                if (permissao.IsFailure)
+                    return permissao;
+
                 if (periodo.PeriodoInicial > periodo.PeriodoFinal)
                     return Result.Failure(Error.Validation("Perido inicial não pode ser maior que o final!"));
 
@@ -46,11 +57,14 @@ namespace Application.ReplicarTransacao.Implementacoes
 
                 return Result.Success();
             }
+            catch (RegistroNaoEncontradoNoContextoException ex)
+            {
+                return Result.Failure(Error.NotFound(ex.Message));
+            }
             catch (Exception ex)
             {
-                return Result.Failure(Error.Exception($"Ocorreu um erro ao tentar replicar o {TipoTransacao.Rendimento}.", ex));
+                return Result.Failure(Error.Exception($"Ocorreu um erro ao tentar replicar o {periodo.TipoTransacao}.", ex));
             }
-
         }
 
         public async Task ReplicarTranscaoRendimento(ReplicarRegistros periodo)
@@ -71,9 +85,7 @@ namespace Application.ReplicarTransacao.Implementacoes
         private async Task ReplicarBase<T>(IRepositoryBase<T> repository, ReplicarRegistros periodo) where T : Transacao, IClone<T>
         {
             List<T> registros = await repository.GetByIds(periodo.IdRegistros);
-
-            if (registros.Count == 0)
-                throw new Exception("Não foi encontrados registros");
+            ValidarRegistrosNoContexto(registros, periodo.IdRegistros);
 
             var periodoInicial = new DateTime(periodo.PeriodoInicial.Year, periodo.PeriodoInicial.Month, 1);
             var periodoFinal = new DateTime(periodo.PeriodoFinal.Year, periodo.PeriodoFinal.Month, 1);
@@ -112,17 +124,13 @@ namespace Application.ReplicarTransacao.Implementacoes
         private async Task ReplicarDespesa(IDespesaRepository repository, ReplicarRegistros periodo)
         {
             List<Despesa> despesas = await repository.GetByIds(periodo.IdRegistros);
-
-            if (despesas.Count == 0)
-                throw new Exception("Não foi encontrados registros");
+            ValidarRegistrosNoContexto(despesas, periodo.IdRegistros);
 
             var periodoInicial = new DateTime(periodo.PeriodoInicial.Year, periodo.PeriodoInicial.Month, 1);
             var periodoFinal = new DateTime(periodo.PeriodoFinal.Year, periodo.PeriodoFinal.Month, 1);
 
             while (periodoInicial <= periodoFinal)
             {
-                var novosRegistros = new List<Despesa>();
-
                 foreach (var despesa in despesas)
                 {
                     var clone = despesa.Clone();
@@ -153,9 +161,10 @@ namespace Application.ReplicarTransacao.Implementacoes
             }
         }
 
-        private static async Task ClonarDesesasAgrupadas(IDespesaRepository repository, DateTime periodoInicial, string idDespesa, Despesa despesaCriadaOuExistente)
+        private async Task ClonarDesesasAgrupadas(IDespesaRepository repository, DateTime periodoInicial, string idDespesa, Despesa despesaCriadaOuExistente)
         {
-            var despesasAgrupadas = await repository.GetDespesasDaAgrupadora(idDespesa);
+            var despesasAgrupadas = (await repository.GetDespesasDaAgrupadora(idDespesa))
+                .Where(_usuarioLogado.PertenceAoContexto);
 
             var clones = new List<Despesa>();
 
@@ -185,13 +194,27 @@ namespace Application.ReplicarTransacao.Implementacoes
         private static async Task<T> ObterRegistroJaCadastrado<T>(IRepositoryBase<T> repository, T clone) where T : Transacao, IClone<T>
         {
             var registroIgualNoMes = await repository
-                            .GetWhere(x => x.Ano == clone.Ano
-                                && x.Mes == clone.Mes
-                                && x.Descricao == clone.Descricao
-                                && x.CategoriaId == clone.CategoriaId);
+                .GetWhere(x => x.Ano == clone.Ano
+                    && x.Mes == clone.Mes
+                    && x.Descricao == clone.Descricao
+                    && x.CategoriaId == clone.CategoriaId
+                    && x.UsuarioId == clone.UsuarioId);
 
-            var registroCadastrado = registroIgualNoMes.FirstOrDefault();
-            return registroCadastrado;
+            return registroIgualNoMes.FirstOrDefault();
         }
+
+        private void ValidarRegistrosNoContexto<T>(List<T> registros, List<string> idsSolicitados) where T : Transacao
+        {
+            var idsDistintos = idsSolicitados.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+
+            if (registros.Count == 0
+                || registros.Count != idsDistintos.Count
+                || registros.Any(r => !_usuarioLogado.PertenceAoContexto(r)))
+            {
+                throw new RegistroNaoEncontradoNoContextoException("Um ou mais registros informados não foram encontrados.");
+            }
+        }
+
+        private sealed class RegistroNaoEncontradoNoContextoException(string message) : Exception(message);
     }
 }

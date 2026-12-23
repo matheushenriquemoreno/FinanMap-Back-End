@@ -27,4 +27,22 @@ public class RefreshTokenRepository : RepositoryMongoBase<RefreshToken>, IRefres
     {
         await _entityCollection.DeleteManyAsync(x => x.UsuarioId == usuarioId);
     }
+
+    public async Task<RefreshToken> ConsumirPorTokenHashAsync(string tokenHash)
+    {
+        var filter = Builders<RefreshToken>.Filter.And(
+            Builders<RefreshToken>.Filter.Eq(x => x.Token, tokenHash),
+            Builders<RefreshToken>.Filter.Gt(x => x.DataExpiracao, DateTime.UtcNow));
+
+        return await _entityCollection.FindOneAndDeleteAsync(filter);
+    }
+
+    public async Task DeleteByTokenHashAndUsuarioIdAsync(string tokenHash, string usuarioId)
+    {
+        var filter = Builders<RefreshToken>.Filter.And(
+            Builders<RefreshToken>.Filter.Eq(x => x.Token, tokenHash),
+            Builders<RefreshToken>.Filter.Eq(x => x.UsuarioId, usuarioId));
+
+        await _entityCollection.DeleteOneAsync(filter);
+    }
 }

@@ -27,15 +27,35 @@ public abstract class RepositoryMongoBase<T> : IRepositoryBase<T> where T : IEnt
     }
 
     public virtual async Task Delete(T entity) =>
-        await _entityCollection.DeleteOneAsync(x => x.Id == entity.Id);
+        await _entityCollection.DeleteOneAsync(ConstruirFiltroComProprietario(entity));
 
     public virtual async Task<T> GetById(string id) =>
         await _entityCollection.Find(x => x.Id == id).FirstOrDefaultAsync();
 
     public virtual async Task<T> Update(T entity)
     {
-        await _entityCollection.ReplaceOneAsync(x => x.Id == entity.Id, entity);
+        await _entityCollection.ReplaceOneAsync(ConstruirFiltroComProprietario(entity), entity);
         return entity;
+    }
+
+    /// <summary>
+    /// Defesa em profundidade multi-tenant: para entidades que implementam IEntidadeDoUsuario,
+    /// compõe Id e UsuarioId com expressão tipada em TEntity para respeitar o serializer BSON configurado
+    /// (ex.: ObjectId em Transacao/Categoria/CustoFixo/CompraPlanejada e string em MetaFinanceira).
+    /// </summary>
+    internal static FilterDefinition<T> ConstruirFiltroComProprietario(T entity)
+    {
+        var filtroId = Builders<T>.Filter.Eq(x => x.Id, entity.Id);
+
+        if (entity is not IEntidadeDoUsuario owned || string.IsNullOrEmpty(owned.UsuarioId))
+            return filtroId;
+
+        var parametro = Expression.Parameter(typeof(T), "x");
+        var propriedade = Expression.Property(parametro, nameof(IEntidadeDoUsuario.UsuarioId));
+        var igualdade = Expression.Equal(propriedade, Expression.Constant(owned.UsuarioId, typeof(string)));
+        var expressaoProprietario = Expression.Lambda<Func<T, bool>>(igualdade, parametro);
+
+        return Builders<T>.Filter.And(filtroId, Builders<T>.Filter.Where(expressaoProprietario));
     }
 
     public virtual async Task<IEnumerable<T>> GetWhere(Expression<Func<T, bool>> filtro)

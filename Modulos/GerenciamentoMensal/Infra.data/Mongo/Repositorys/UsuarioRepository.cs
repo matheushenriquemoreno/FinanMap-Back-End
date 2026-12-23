@@ -2,6 +2,7 @@ using Domain.Entity;
 using Domain.Repository;
 using Infra.Data.Mongo.RepositoryBase;
 using MongoDB.Driver;
+using SharedDomain.Exceptions;
 
 namespace Infra.Data.Mongo.Repositorys
 {
@@ -11,9 +12,22 @@ namespace Infra.Data.Mongo.Repositorys
         {
         }
 
+        public override async Task<Usuario> Add(Usuario entity)
+        {
+            try
+            {
+                return await base.Add(entity);
+            }
+            catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+            {
+                throw new RegistroDuplicadoException("E-mail já cadastrado!", ex);
+            }
+        }
+
         public async Task<Usuario> GetByEmail(string email)
         {
-            return await _entityCollection.Find(x => x.Email == email.ToLower()).FirstOrDefaultAsync();
+            var emailNormalizado = email?.Trim().ToLowerInvariant() ?? string.Empty;
+            return await _entityCollection.Find(x => x.Email == emailNormalizado).FirstOrDefaultAsync();
         }
 
         public override string GetCollectionName()

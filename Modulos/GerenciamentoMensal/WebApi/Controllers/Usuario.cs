@@ -38,6 +38,23 @@ namespace WebApi.Controllers
                 return result.MapResult();
             });
 
+            var configDespesaGroup = enpointRouteBuilder.MapGroup("/api/usuarios/configuracoes/despesas")
+                .WithTags("Usuario")
+                .WithOpenApi()
+                .RequireAuthorization();
+
+            configDespesaGroup.MapGet("", async (IServiceUsuario serviceUsuario) =>
+            {
+                var config = await serviceUsuario.ObterConfiguracaoDespesaAsync();
+                return Results.Ok(config);
+            });
+
+            configDespesaGroup.MapPut("", async (DespesaConfiguracaoDTO dto, IServiceUsuario serviceUsuario) =>
+            {
+                var result = await serviceUsuario.AtualizarConfiguracaoDespesaAsync(dto);
+                return result.MapResult();
+            });
+
             return group;
         }
     }

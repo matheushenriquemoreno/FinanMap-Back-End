@@ -25,6 +25,7 @@ namespace Domain.Entity
         public string Email { get; set; }
         public string AvatarId { get; private set; } = AvatarPadrao;
         public bool ReceberNotificacoesCustosFixos { get; set; } = true;
+        public bool PermitirMarcarComoPagaEmMesesFuturos { get; set; } = false;
 
         public Usuario(string nome, string email)
         {

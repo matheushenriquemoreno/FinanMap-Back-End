@@ -26,6 +26,7 @@ public class UsuarioMapping : IMongoMapping
             cm.MapMember(x => x.Nome).SetIsRequired(true);
             cm.MapMember(x => x.AvatarId).SetDefaultValue(Usuario.AvatarPadrao);
             cm.MapMember(x => x.ReceberNotificacoesCustosFixos).SetDefaultValue(true);
+            cm.MapMember(x => x.PermitirMarcarComoPagaEmMesesFuturos).SetDefaultValue(false);
         });
 
         if (mongoClient is null)

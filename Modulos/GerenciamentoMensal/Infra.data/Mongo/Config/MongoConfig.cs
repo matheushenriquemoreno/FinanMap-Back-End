@@ -17,6 +17,9 @@ public static class MongoConfig
         try
         {
             TransacaoMapping.ConfigureLogger(loggerFactory.CreateLogger("Infra.Data.Mongo.Mappings.TransacaoMapping"));
+            CodigoLoginMapping.ConfigureLogger(loggerFactory.CreateLogger("Infra.Data.Mongo.Mappings.CodigoLoginMapping"));
+            RefreshTokenMapping.ConfigureLogger(loggerFactory.CreateLogger("Infra.Data.Mongo.Mappings.RefreshTokenMapping"));
+            UsuarioMapping.ConfigureLogger(loggerFactory.CreateLogger("Infra.Data.Mongo.Mappings.UsuarioMapping"));
 
             logger.LogInformation("Mapping do MongoDB inicializado.");
 

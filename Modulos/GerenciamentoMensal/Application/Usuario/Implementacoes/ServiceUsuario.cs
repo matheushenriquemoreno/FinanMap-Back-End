@@ -88,5 +88,40 @@ namespace Application.Implementacoes
 
             return Result.Success();
         }
+
+        public async Task<DespesaConfiguracaoDTO> ObterConfiguracaoDespesaAsync()
+        {
+            var usuarioId = UsuarioLogado.Id;
+            var usuario = await _usuarioRepository.GetById(usuarioId);
+
+            if (usuario == null)
+            {
+                return new DespesaConfiguracaoDTO
+                {
+                    PermitirMarcarComoPagaEmMesesFuturos = UsuarioLogado.Usuario.PermitirMarcarComoPagaEmMesesFuturos
+                };
+            }
+
+            return new DespesaConfiguracaoDTO
+            {
+                PermitirMarcarComoPagaEmMesesFuturos = usuario.PermitirMarcarComoPagaEmMesesFuturos
+            };
+        }
+
+        public async Task<Result> AtualizarConfiguracaoDespesaAsync(DespesaConfiguracaoDTO configuracao)
+        {
+            var usuarioId = UsuarioLogado.Id;
+            var usuario = await _usuarioRepository.GetById(usuarioId);
+
+            if (usuario == null)
+            {
+                return Result.Failure(Error.NotFound("Usuário não encontrado no banco de dados."));
+            }
+
+            usuario.PermitirMarcarComoPagaEmMesesFuturos = configuracao.PermitirMarcarComoPagaEmMesesFuturos;
+            await _usuarioRepository.Update(usuario);
+
+            return Result.Success();
+        }
     }
 }

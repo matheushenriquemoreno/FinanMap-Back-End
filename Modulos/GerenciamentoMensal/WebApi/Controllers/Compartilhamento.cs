@@ -1,5 +1,6 @@
 using Application.Compartilhamento.DTOs;
 using Application.Compartilhamento.Interfaces;
+using WebApi.Configs;
 
 namespace WebApi.Controllers
 {
@@ -14,7 +15,7 @@ namespace WebApi.Controllers
             {
                 var result = await service.Convidar(dto);
                 return result.MapResultCreated();
-            });
+            }).RequireRateLimiting(RateLimitConfiguration.PoliticaCompartilhamentoConvite);
 
             // GET /api/compartilhamento/meus — Listar meus compartilhamentos (onde sou o dono)
             group.MapGet("/meus", async (ICompartilhamentoService service) =>

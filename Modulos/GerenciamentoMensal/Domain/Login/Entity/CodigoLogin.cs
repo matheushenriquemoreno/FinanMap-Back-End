@@ -1,12 +1,16 @@
 ﻿using Domain.Entity;
+using SharedDomain.Security;
 using SharedDomain.Validator;
 
 namespace Domain.Login.Entity
 {
     public class CodigoLogin : EntityBase
     {
-        private static readonly Random random = new();
+        public const int MaxTentativasFalhas = 5;
+
         public string Codigo { get; set; }
+        public string CodigoHash { get; private set; }
+        public int TentativasFalhas { get; private set; }
         public string Email { get; set; }
         public DateTime DataCriacao { get; protected set; }
         public DateTime DataExpiracao { get; protected set; }
@@ -14,42 +18,47 @@ namespace Domain.Login.Entity
 
         private CodigoLogin(string email)
         {
-            if (EmailValidator.IsValidEmail(email))
+            var emailNormalizado = email?.Trim().ToLowerInvariant() ?? string.Empty;
 
-                Codigo = GerarCodigoAleatorio();
+            if (EmailValidator.IsValidEmail(emailNormalizado))
+            {
+                Codigo = TokenSecurityHelper.GerarCodigoOtp();
+                CodigoHash = TokenSecurityHelper.ComputarHashSha256(Codigo);
+            }
+
+            TentativasFalhas = 0;
             DataCriacao = DateTime.UtcNow;
             DataExpiracao = DataCriacao.AddMinutes(MinutosExpiracao);
-            Email = email.ToLower();
+            Email = emailNormalizado;
         }
 
         public static CodigoLogin Create(string email) => new(email);
 
-        private string GerarCodigoAleatorio()
-        {
-            const string caracteres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-            int tamanhoCodigo = 6;
-
-            return new string(Enumerable.Range(0, tamanhoCodigo)
-                .Select(_ => caracteres[random.Next(caracteres.Length)]).ToArray());
-        }
-
         /// <summary>
-        /// Valida se o codigo informado e valido para o email
+        /// Valida se o codigo informado e valido para o email utilizando hash SHA-256 e comparação em tempo constante.
         /// </summary>
         /// <param name="email">Email do usuario</param>
         /// <param name="codigo">Codigo enviado no e-mail</param>
-        /// <returns>true caso o codigo e o email esteja igual, e false caso o contrario</returns>
+        /// <returns>true caso o codigo e o email estejam validos, e false caso o contrario</returns>
         public bool CodigoValido(string email, string codigo)
         {
-            return this.Email.Equals(email.ToLower()) && this.Codigo.Equals(codigo);
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(codigo) || string.IsNullOrEmpty(CodigoHash))
+                return false;
+
+            if (TentativasFalhas >= MaxTentativasFalhas)
+                return false;
+
+            var emailNormalizado = email.Trim().ToLowerInvariant();
+            var codigoNormalizado = codigo.Trim().ToUpperInvariant();
+            var hashInformado = TokenSecurityHelper.ComputarHashSha256(codigoNormalizado);
+
+            return string.Equals(this.Email, emailNormalizado, StringComparison.Ordinal)
+                && TokenSecurityHelper.CompararTempoConstante(this.CodigoHash, hashInformado);
         }
 
         public bool EstaExpirado()
         {
-            if (DateTime.UtcNow > DataExpiracao)
-                return true;
-
-            return false;
+            return DateTime.UtcNow > DataExpiracao;
         }
     }
 }

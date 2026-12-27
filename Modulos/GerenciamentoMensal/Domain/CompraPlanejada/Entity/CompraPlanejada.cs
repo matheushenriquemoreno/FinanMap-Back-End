@@ -1,9 +1,10 @@
 using Domain.Exceptions;
 using Domain.Validator;
+using SharedDomain.Entity;
 
 namespace Domain.Entity;
 
-public class CompraPlanejada : EntityBase
+public class CompraPlanejada : EntityBase, IEntidadeDoUsuario
 {
     public string UsuarioId { get; private set; }
     public string Nome { get; private set; }

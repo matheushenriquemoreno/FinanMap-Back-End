@@ -21,9 +21,9 @@ namespace Application.Implementacoes
 
         public async Task<Result<ResultCategoriaDTO>> Adicionar(CreateCategoriaDTO categoriaDTO)
         {
-            // Verificar permissão em modo compartilhado
-            if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-                return Result.Failure<ResultCategoriaDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+            var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultCategoriaDTO>();
+            if (permissao.IsFailure)
+                return permissao;
 
             if (_categoriaRepository.CategoriaJaExiste(categoriaDTO.Nome, _usuarioLogado.IdContextoDados, categoriaDTO.Tipo.Value))
                 return Result.Failure<ResultCategoriaDTO>(Error.Validation("Não e possivel criar categorias duplicadas!"));
@@ -37,14 +37,15 @@ namespace Application.Implementacoes
 
         public async Task<Result<ResultCategoriaDTO>> Atualizar(UpdateCategoriaDTO categoriaDTO)
         {
-            // Verificar permissão em modo compartilhado
-            if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-                return Result.Failure<ResultCategoriaDTO>(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+            var permissao = _usuarioLogado.ValidarPermissaoEscrita<ResultCategoriaDTO>();
+            if (permissao.IsFailure)
+                return permissao;
 
             var categoria = await _categoriaRepository.GetById(categoriaDTO.Id);
 
-            if (categoria is null)
-                return Result.Failure<ResultCategoriaDTO>(Error.NotFound("Categoria informada não existe!"));
+            var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultCategoriaDTO>(categoria, "Categoria informada não existe!");
+            if (acesso.IsFailure)
+                return acesso;
 
             categoria.AtualizarNome(categoriaDTO.Nome);
 
@@ -55,14 +56,15 @@ namespace Application.Implementacoes
 
         public async Task<Result> Excluir(string id)
         {
-            // Verificar permissão em modo compartilhado
-            if (_usuarioLogado.EmModoCompartilhado && _usuarioLogado.PermissaoAtual != NivelPermissao.Editar)
-                return Result.Failure(Error.Forbidden("Você não tem permissão para editar os dados deste usuário."));
+            var permissao = _usuarioLogado.ValidarPermissaoEscrita();
+            if (permissao.IsFailure)
+                return permissao;
 
             var categoria = await _categoriaRepository.GetById(id);
 
-            if (categoria is null)
-                return Result.Failure(Error.NotFound("Categoria informada não existe!"));
+            var acesso = _usuarioLogado.ValidarAcessoLeitura(categoria, "Categoria informada não existe!");
+            if (acesso.IsFailure)
+                return acesso;
 
             if (await _categoriaRepository.CategoriaPossuiVinculo(categoria))
                 return Result.Failure(Error.Validation("Categoria informada possui vinculos realizados, por favor removas e após realize a exclusão!"));
@@ -83,8 +85,9 @@ namespace Application.Implementacoes
         {
             var categoria = await _categoriaRepository.GetById(id);
 
-            if (categoria is null)
-                return Result.Failure<ResultCategoriaDTO>(Error.NotFound("Categoria informada não existe!"));
+            var acesso = _usuarioLogado.ValidarAcessoLeitura<ResultCategoriaDTO>(categoria, "Categoria informada não existe!");
+            if (acesso.IsFailure)
+                return acesso;
 
             return Result.Success(ResultCategoriaDTO.Mapear(categoria));
         }

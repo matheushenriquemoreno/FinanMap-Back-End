@@ -1,9 +1,10 @@
 ﻿using Domain.Exceptions;
 using Domain.Validator;
+using SharedDomain.Entity;
 
 namespace Domain.Entity;
 
-public abstract class Transacao : EntityBase
+public abstract class Transacao : EntityBase, IEntidadeDoUsuario
 {
     public int Ano { get; set; }
     public int Mes { get; set; }
@@ -46,6 +47,14 @@ public abstract class Transacao : EntityBase
 
     public void PreencherCategoria(Categoria categoria)
     {
+        if (categoria is null)
+            throw new DomainValidatorException("Categoria informada invalida para vinculo.");
+
+        if (!string.IsNullOrEmpty(UsuarioId)
+            && !string.IsNullOrEmpty(categoria.UsuarioId)
+            && !string.Equals(categoria.UsuarioId, UsuarioId, StringComparison.Ordinal))
+            throw new DomainValidatorException("Categoria informada invalida para vinculo.");
+
         if (CategoriaEhValida(categoria))
         {
             CategoriaId = categoria.Id;

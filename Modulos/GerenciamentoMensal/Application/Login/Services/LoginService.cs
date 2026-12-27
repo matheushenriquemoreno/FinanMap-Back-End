@@ -5,11 +5,12 @@ using Domain.Entity;
 using Domain.Event;
 using Domain.Exceptions;
 using Domain.Login.Entity;
-using Domain.Login.Events;
 using Domain.Login.Repository;
 using Domain.Repository;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using SharedDomain.Exceptions;
+using SharedDomain.Security;
 using SharedDomain.Validator;
 
 namespace Application.Login.Services;
@@ -23,8 +24,10 @@ public class LoginService : ILoginService
     private readonly IServiceJWT _serviceJWT;
     private readonly IMediator _mediator;
     private readonly ILogger<LoginService> _logger;
+    private static readonly TimeSpan CooldownReenvioCodigo = TimeSpan.FromSeconds(60);
     private const string MessageCodigoExpirado = "Codigo informado invalido, ou expirado.";
     private const string MessageRefreshTokenInvalido = "Refresh token invalido ou expirado.";
+    private const string MessageCooldownCodigo = "Aguarde 1 minuto antes de solicitar um novo código.";
 
     public LoginService(
         ICodigoLoginRepository codigoLoginRepository,
@@ -48,24 +51,30 @@ public class LoginService : ILoginService
     {
         try
         {
-            if (!EmailValidator.IsValidEmail(login.Email))
+            var emailNormalizado = NormalizarEmail(login?.Email);
+            if (!EmailValidator.IsValidEmail(emailNormalizado))
             {
-                _logger.LogWarning("Tentativa de login com e-mail invalido: {Email}", login.Email);
+                _logger.LogWarning("Tentativa de login com e-mail invalido.");
                 return Result.Failure(Error.NotFound("E-mail invalido!"));
             }
 
-            Usuario usuario = await _usuarioRepository.GetByEmail(login.Email);
+            Usuario usuario = await _usuarioRepository.GetByEmail(emailNormalizado);
 
             if (usuario is null)
             {
-                _logger.LogWarning("Tentativa de login para e-mail nao cadastrado: {Email}", login.Email);
+                _logger.LogWarning("Tentativa de login para e-mail nao cadastrado.");
                 return Result.Failure(Error.NotFound("Certifique de ter realizado o cadastro!"));
             }
 
+            var cooldownResult = await ValidarCooldownEnvioCodigo(usuario.Email);
+            if (cooldownResult.IsFailure)
+                return cooldownResult;
+
+            await _codigoLoginRepository.DeleteByEmailAsync(usuario.Email);
             var codigo = CodigoLogin.Create(usuario.Email);
 
             await _codigoLoginRepository.Add(codigo);
-            _logger.LogInformation("Codigo de login solicitado para o e-mail {Email}", usuario.Email);
+            _logger.LogInformation("Codigo de login solicitado para o usuario {UsuarioId}", usuario.Id);
 
             return await EnviarCodigoLogin(false, usuario, codigo);
         }
@@ -79,32 +88,30 @@ public class LoginService : ILoginService
     {
         try
         {
-            CodigoLogin codigoLogin = await _codigoLoginRepository.GetByCodigo(codigoLoginDTO.Codigo);
+            if (string.IsNullOrWhiteSpace(codigoLoginDTO?.Email) || string.IsNullOrWhiteSpace(codigoLoginDTO.Codigo))
+                return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageCodigoExpirado));
+
+            var emailNormalizado = NormalizarEmail(codigoLoginDTO.Email);
+            var codigoNormalizado = codigoLoginDTO.Codigo.Trim().ToUpperInvariant();
+            var codigoHash = TokenSecurityHelper.ComputarHashSha256(codigoNormalizado);
+
+            // Consumo atômico: impede replay concorrente e validação de código expirado/bloqueado
+            var codigoLogin = await _codigoLoginRepository.ConsumirCodigoValidoAsync(emailNormalizado, codigoHash);
 
             if (codigoLogin == null)
             {
-                _logger.LogWarning("Tentativa de validar codigo de login invalido ou expirado para o e-mail {Email}", codigoLoginDTO.Email);
+                await _codigoLoginRepository.RegistrarTentativaFalhaAsync(emailNormalizado);
+                _logger.LogWarning("Tentativa de validar codigo de login invalido ou expirado.");
                 return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageCodigoExpirado));
             }
 
-            if (codigoLogin.EstaExpirado())
-            {
-                await _mediator.Publish(new CodigoLoginExpiradoEvent(codigoLogin));
-                _logger.LogWarning("Tentativa de validar codigo de login expirado para o e-mail {Email}", codigoLogin.Email);
+            var usuario = await _usuarioRepository.GetByEmail(codigoLogin.Email);
+            if (usuario is null)
                 return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageCodigoExpirado));
-            }
 
-            if (codigoLogin.CodigoValido(codigoLoginDTO.Email, codigoLoginDTO.Codigo))
-            {
-                var usuario = await _usuarioRepository.GetByEmail(codigoLogin.Email);
-                var result = await GerarTokensParaUsuario(usuario);
-                await _codigoLoginRepository.Delete(codigoLogin);
-                _logger.LogInformation("Login realizado com sucesso para o e-mail {Email}", codigoLogin.Email);
-                return Result.Success(result);
-            }
-
-            _logger.LogWarning("Tentativa de validar codigo de login invalido para o e-mail {Email}", codigoLoginDTO.Email);
-            return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageCodigoExpirado));
+            var result = await GerarTokensParaUsuario(usuario);
+            _logger.LogInformation("Login realizado com sucesso para o usuario {UsuarioId}", usuario.Id);
+            return Result.Success(result);
         }
         catch (Exception ex) when (ex is not DomainValidatorException)
         {
@@ -116,25 +123,18 @@ public class LoginService : ILoginService
     {
         try
         {
-            var refreshToken = await _refreshTokenRepository.GetByToken(refreshTokenDTO.RefreshToken);
+            if (string.IsNullOrWhiteSpace(refreshTokenDTO?.RefreshToken))
+                return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageRefreshTokenInvalido));
+
+            var tokenHash = TokenSecurityHelper.ComputarHashSha256(refreshTokenDTO.RefreshToken);
+
+            // Rotação atômica: FindOneAndDelete garante uso único mesmo sob requisições concorrentes
+            var refreshToken = await _refreshTokenRepository.ConsumirPorTokenHashAsync(tokenHash);
 
             if (refreshToken == null)
                 return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageRefreshTokenInvalido));
 
-            if (refreshToken.EstaExpirado())
-            {
-                // Fire-and-forget: deleta token expirado sem bloquear a resposta
-                _ = _refreshTokenRepository.Delete(refreshToken);
-                return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageRefreshTokenInvalido));
-            }
-
-            // Paraleliza: deleta o token usado (rotation) + busca o usuário simultaneamente
-            var deleteTask = _refreshTokenRepository.Delete(refreshToken);
-            var usuarioTask = _usuarioRepository.GetById(refreshToken.UsuarioId);
-
-            await Task.WhenAll(deleteTask, usuarioTask);
-
-            var usuario = usuarioTask.Result;
+            var usuario = await _usuarioRepository.GetById(refreshToken.UsuarioId);
 
             if (usuario is null)
                 return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageRefreshTokenInvalido));
@@ -148,27 +148,17 @@ public class LoginService : ILoginService
         }
     }
 
-    public async Task<Result> CriarUsuario(CreateUsuarioDTO usuarioDTO)
+    public async Task<Result> Logout(string refreshToken, string usuarioId)
     {
         try
         {
-            Usuario usuario = await _usuarioRepository.GetByEmail(usuarioDTO.Email);
-
-            if (usuario is not null)
+            if (!string.IsNullOrWhiteSpace(refreshToken) && !string.IsNullOrWhiteSpace(usuarioId))
             {
-                _logger.LogWarning("Tentativa de cadastro com e-mail ja existente: {Email}", usuarioDTO.Email);
-                return Result.Failure(Error.Validation("E-mail já cadastrado!"));
+                var tokenHash = TokenSecurityHelper.ComputarHashSha256(refreshToken);
+                await _refreshTokenRepository.DeleteByTokenHashAndUsuarioIdAsync(tokenHash, usuarioId);
             }
 
-            usuario = new Usuario(usuarioDTO.Nome, usuarioDTO.Email);
-            await _usuarioRepository.Add(usuario);
-            await _mediator.Publish(new UsuarioCriadoEvent(usuario));
-            _logger.LogInformation("Novo cadastro realizado para o e-mail {Email}", usuario.Email);
-
-            var codigo = CodigoLogin.Create(usuario.Email);
-            await _codigoLoginRepository.Add(codigo);
-
-            return await EnviarCodigoLogin(true, usuario, codigo);
+            return Result.Success();
         }
         catch (Exception ex) when (ex is not DomainValidatorException)
         {
@@ -176,16 +166,81 @@ public class LoginService : ILoginService
         }
     }
 
+    public async Task<Result> LogoutAll(string usuarioId)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(usuarioId))
+                await _refreshTokenRepository.DeleteByUsuarioId(usuarioId);
+
+            return Result.Success();
+        }
+        catch (Exception ex) when (ex is not DomainValidatorException)
+        {
+            return Result.Failure(Error.Exception(ex));
+        }
+    }
+
+    public async Task<Result> CriarUsuario(CreateUsuarioDTO usuarioDTO)
+    {
+        try
+        {
+            var emailNormalizado = NormalizarEmail(usuarioDTO?.Email);
+            Usuario usuario = await _usuarioRepository.GetByEmail(emailNormalizado);
+
+            if (usuario is not null)
+            {
+                _logger.LogWarning("Tentativa de cadastro com e-mail ja existente.");
+                return Result.Failure(Error.Validation("E-mail já cadastrado!"));
+            }
+
+            var cooldownResult = await ValidarCooldownEnvioCodigo(emailNormalizado);
+            if (cooldownResult.IsFailure)
+                return cooldownResult;
+
+            usuario = new Usuario(usuarioDTO.Nome, emailNormalizado);
+            await _usuarioRepository.Add(usuario);
+            await _mediator.Publish(new UsuarioCriadoEvent(usuario));
+            _logger.LogInformation("Novo cadastro realizado para o usuario {UsuarioId}", usuario.Id);
+
+            await _codigoLoginRepository.DeleteByEmailAsync(usuario.Email);
+            var codigo = CodigoLogin.Create(usuario.Email);
+            await _codigoLoginRepository.Add(codigo);
+
+            return await EnviarCodigoLogin(true, usuario, codigo);
+        }
+        catch (RegistroDuplicadoException)
+        {
+            return Result.Failure(Error.Validation("E-mail já cadastrado!"));
+        }
+        catch (Exception ex) when (ex is not DomainValidatorException)
+        {
+            return Result.Failure(Error.Exception(ex));
+        }
+    }
+
+    private async Task<Result> ValidarCooldownEnvioCodigo(string emailNormalizado)
+    {
+        var ultimoCodigo = await _codigoLoginRepository.ObterMaisRecentePorEmailAsync(emailNormalizado);
+        if (ultimoCodigo is not null && (DateTime.UtcNow - ultimoCodigo.DataCriacao) < CooldownReenvioCodigo)
+            return Result.Failure(Error.Validation(MessageCooldownCodigo));
+
+        return Result.Success();
+    }
+
+    private static string NormalizarEmail(string email)
+        => email?.Trim().ToLowerInvariant() ?? string.Empty;
+
     private async Task<ResultLoginDTO> GerarTokensParaUsuario(Usuario usuario)
     {
         // Gera JWT (CPU-bound, sem I/O) antes de ir ao banco
         var tokenAcess = _serviceJWT.CriarToken(usuario);
         var novoRefreshToken = Domain.Login.Entity.RefreshToken.Create(usuario.Id);
 
-        // Persiste o novo refresh token
+        // Persiste apenas o hash do refresh token; devolve o valor em claro uma única vez
         await _refreshTokenRepository.Add(novoRefreshToken);
 
-        return new ResultLoginDTO(tokenAcess, novoRefreshToken.Token, usuario.Nome);
+        return new ResultLoginDTO(tokenAcess, novoRefreshToken.TokenEmClaro, usuario.Nome);
     }
 
     private async Task<Result> EnviarCodigoLogin(bool primeiroLogin, Usuario usuario, CodigoLogin codigo)

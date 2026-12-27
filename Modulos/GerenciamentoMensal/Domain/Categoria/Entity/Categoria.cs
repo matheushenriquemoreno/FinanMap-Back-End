@@ -1,9 +1,10 @@
 ﻿using Domain.Enum;
 using Domain.Validator;
+using SharedDomain.Entity;
 
 namespace Domain.Entity;
 
-public class Categoria : EntityBase
+public class Categoria : EntityBase, IEntidadeDoUsuario
 {
     public string Nome { get; set; }
     public string UsuarioId { get; set; }

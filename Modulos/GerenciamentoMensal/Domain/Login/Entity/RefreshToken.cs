@@ -32,5 +32,14 @@ public class RefreshToken : EntityBase
 
     public static RefreshToken Create(string usuarioId) => new(usuarioId);
 
+    /// <summary>
+    /// Identifica tokens emitidos antes do PR de segurança, quando o valor opaco era
+    /// persistido em texto claro como GUID no formato "N" (32 caracteres hexadecimais).
+    /// </summary>
+    public static bool EhTokenLegado(string token)
+        => !string.IsNullOrEmpty(token)
+           && token.Length == 32
+           && Guid.TryParseExact(token, "N", out _);
+
     public bool EstaExpirado() => DateTime.UtcNow > DataExpiracao;
 }

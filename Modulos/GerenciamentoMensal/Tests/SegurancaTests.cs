@@ -345,6 +345,37 @@ public class SegurancaTests
     }
 
     [Fact]
+    public async Task LoginService_RefreshToken_LegadoEmTextoClaroMigraParaHashSemQuebrarSessao()
+    {
+        var usuario = CriarUsuario(UsuarioAId, "teste@finanmap.com");
+        var refreshRepo = new RefreshTokenRepoFake();
+        var service = CriarLoginService(new CodigoLoginRepoFake(), refreshRepo, new UsuarioRepoFake([usuario]), new EmailServiceFake());
+
+        // Token legado como era gravado antes do PR de segurança: GUID "N" em texto claro no campo Token
+        var tokenLegado = Guid.NewGuid().ToString("N");
+        Assert.True(RefreshToken.EhTokenLegado(tokenLegado));
+        Assert.False(RefreshToken.EhTokenLegado(RefreshToken.Create(UsuarioAId).TokenEmClaro));
+        Assert.False(RefreshToken.EhTokenLegado(RefreshToken.Create(UsuarioAId).Token));
+
+        refreshRepo.Legados[tokenLegado] = RefreshToken.Create(UsuarioAId);
+
+        var renovado = await service.RefreshToken(new RefreshTokenRequestDTO(tokenLegado));
+        Assert.True(renovado.IsSucess);
+        Assert.NotEqual(tokenLegado, renovado.Value.RefreshToken);
+        Assert.Single(refreshRepo.Itens);
+        Assert.Equal(TokenSecurityHelper.ComputarHashSha256(renovado.Value.RefreshToken), refreshRepo.Itens[0].Token);
+
+        // Replay do token legado não deve funcionar (consumo atômico)
+        var replay = await service.RefreshToken(new RefreshTokenRequestDTO(tokenLegado));
+        Assert.True(replay.IsFailure);
+
+        // Logout de token legado também remove o registro em texto claro
+        refreshRepo.Legados[tokenLegado] = RefreshToken.Create(UsuarioAId);
+        Assert.True((await service.Logout(tokenLegado, UsuarioAId)).IsSucess);
+        Assert.Empty(refreshRepo.Legados);
+    }
+
+    [Fact]
     public async Task LoginService_CriarUsuario_TrataRegistroDuplicadoException()
     {
         var usuarioRepo = new UsuarioRepoFake([]) { LancarDuplicadoNoAdd = true };
@@ -535,9 +566,16 @@ public class SegurancaTests
     private sealed class RefreshTokenRepoFake : IRefreshTokenRepository
     {
         public List<RefreshToken> Itens { get; } = [];
+        public Dictionary<string, RefreshToken> Legados { get; } = [];
         public Task<RefreshToken> Add(RefreshToken entity) { Itens.Add(entity); return Task.FromResult(entity); }
         public Task Delete(RefreshToken entity) { Itens.Remove(entity); return Task.CompletedTask; }
         public Task DeleteByTokenHashAndUsuarioIdAsync(string tokenHash, string usuarioId) { Itens.RemoveAll(x => x.Token == tokenHash && x.UsuarioId == usuarioId); return Task.CompletedTask; }
+        public Task DeleteLegadoEmTextoClaroAsync(string tokenEmTextoClaro, string usuarioId)
+        {
+            if (Legados.TryGetValue(tokenEmTextoClaro, out var item) && item.UsuarioId == usuarioId)
+                Legados.Remove(tokenEmTextoClaro);
+            return Task.CompletedTask;
+        }
         public Task DeleteByUsuarioId(string usuarioId) { Itens.RemoveAll(x => x.UsuarioId == usuarioId); return Task.CompletedTask; }
         public Task<RefreshToken> GetByToken(string token) => Task.FromResult(Itens.FirstOrDefault(x => x.Token == token)!);
         public Task<RefreshToken> ConsumirPorTokenHashAsync(string tokenHash)
@@ -546,6 +584,15 @@ public class SegurancaTests
             if (item is not null)
                 Itens.Remove(item);
             return Task.FromResult(item!);
+        }
+        public Task<RefreshToken> ConsumirLegadoEmTextoClaroAsync(string tokenEmTextoClaro)
+        {
+            if (Legados.TryGetValue(tokenEmTextoClaro, out var item) && !item.EstaExpirado())
+            {
+                Legados.Remove(tokenEmTextoClaro);
+                return Task.FromResult(item);
+            }
+            return Task.FromResult<RefreshToken>(null!);
         }
     }
 

@@ -128,8 +128,12 @@ public class LoginService : ILoginService
 
             var tokenHash = TokenSecurityHelper.ComputarHashSha256(refreshTokenDTO.RefreshToken);
 
-            // Rotação atômica: FindOneAndDelete garante uso único mesmo sob requisições concorrentes
-            var refreshToken = await _refreshTokenRepository.ConsumirPorTokenHashAsync(tokenHash);
+            // Rotação atômica: FindOneAndDelete garante uso único mesmo sob requisições concorrentes.
+            // Tokens legados (GUID em texto claro, anteriores ao hash SHA-256) são aceitos uma única vez
+            // para migração silenciosa das sessões já existentes; em seguida são substituídos por token com hash.
+            var refreshToken = Domain.Login.Entity.RefreshToken.EhTokenLegado(refreshTokenDTO.RefreshToken)
+                ? await _refreshTokenRepository.ConsumirLegadoEmTextoClaroAsync(refreshTokenDTO.RefreshToken)
+                : await _refreshTokenRepository.ConsumirPorTokenHashAsync(tokenHash);
 
             if (refreshToken == null)
                 return Result.Failure<ResultLoginDTO>(Error.NotFound(MessageRefreshTokenInvalido));
@@ -154,8 +158,15 @@ public class LoginService : ILoginService
         {
             if (!string.IsNullOrWhiteSpace(refreshToken) && !string.IsNullOrWhiteSpace(usuarioId))
             {
-                var tokenHash = TokenSecurityHelper.ComputarHashSha256(refreshToken);
-                await _refreshTokenRepository.DeleteByTokenHashAndUsuarioIdAsync(tokenHash, usuarioId);
+                if (Domain.Login.Entity.RefreshToken.EhTokenLegado(refreshToken))
+                {
+                    await _refreshTokenRepository.DeleteLegadoEmTextoClaroAsync(refreshToken, usuarioId);
+                }
+                else
+                {
+                    var tokenHash = TokenSecurityHelper.ComputarHashSha256(refreshToken);
+                    await _refreshTokenRepository.DeleteByTokenHashAndUsuarioIdAsync(tokenHash, usuarioId);
+                }
             }
 
             return Result.Success();

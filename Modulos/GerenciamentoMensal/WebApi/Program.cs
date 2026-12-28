@@ -75,6 +75,7 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddExceptionHandler<AutenticacaoExecptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddForwardedHeadersConfigurados();
 builder.Services.AddPoliticasRateLimit();
 
 builder.Services
@@ -98,6 +99,7 @@ var app = builder.Build();
 
 app.Services.InicializarMongoDB();
 
+app.UseForwardedHeaders();
 app.UseCors();
 app.UseExceptionHandler();
 app.UseAuthentication();
